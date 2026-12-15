@@ -1,0 +1,46 @@
+{
+  "name": "rigdiff",
+  "version": "0.0.1",
+  "description": "A local change-history debugger for AI coding agents: what changed in my setup, and what happened afterwards?",
+  "license": "Apache-2.0",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Sabdikay/rigdiff.git"
+  },
+  "homepage": "https://github.com/Sabdikay/rigdiff#readme",
+  "bugs": "https://github.com/Sabdikay/rigdiff/issues",
+  "type": "module",
+  "bin": {
+    "rigdiff": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "docs/PRIVACY.md"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "check": "npm run typecheck && npm test && npm run build",
+    "rigdiff": "node src/cli.ts"
+  },
+  "keywords": [
+    "ai",
+    "coding-agents",
+    "claude-code",
+    "codex",
+    "provenance",
+    "regression",
+    "git"
+  ],
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "typescript": "^5.9.3"
+  }
+}
