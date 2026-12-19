@@ -86,8 +86,11 @@ export function renderChanges(points: ChangePoint[], totalSessions: number): str
     for (const change of point.changes) {
       lines.push(`  ${fieldLabel(change.field).padEnd(width)}  ${changeText(change.field, change.from, change.to)}`);
     }
+    if (point.changes.length >= 2) {
+      lines.push(`  ${"note".padEnd(width)}  ${point.changes.length} changes at once: these counts cannot tell which one mattered.`);
+    }
     lines.push(`  ${"before".padEnd(width)}  ${stretchText(point.before)}`);
-    lines.push(`  ${"after".padEnd(width)}  ${stretchText(point.after)}`);
+    lines.push(`  ${"after".padEnd(width)}  ${stretchText(point.after)}${point.open ? " · so far" : ""}`);
     lines.push("");
   }
   if (totalSessions < 30) {
