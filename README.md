@@ -39,8 +39,9 @@ claude-code · 2026-12-02 09:00 · session c93e5a10
   version    2.1.340 → 2.1.345
   effort     high → medium
   AGENTS.md  changed (1f28c803 → 08e4e162)
+  note       3 changes at once: these counts cannot tell which one mattered.
   before     2 sessions · 2 linked commits · 0 reverted
-  after      2 sessions · 2 linked commits · 2 reverted
+  after      2 sessions · 2 linked commits · 2 reverted · so far
 
 Only 4 sessions so far: counts this small cannot show a trend on their own.
 ```

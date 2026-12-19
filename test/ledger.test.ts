@@ -114,3 +114,23 @@ test("revertedBy matches full and abbreviated SHAs", () => {
   assert.equal(revertedBy("1234567890abcdef", reverts), "beef");
   assert.equal(revertedBy("7654321", reverts), undefined);
 });
+
+test("change points mark only the newest one per agent as open", () => {
+  const records: LedgerRecord[] = [
+    event("c1", "2026-12-01T10:00:00.000Z", { event: "SessionStart", setup: { "AGENTS.md": "aaaa" } }),
+    event("x1", "2026-12-01T11:00:00.000Z", { agent: "codex", event: "SessionStart", setup: { "AGENTS.md": "1111" } }),
+    event("c2", "2026-12-02T10:00:00.000Z", { event: "SessionStart", setup: { "AGENTS.md": "bbbb" } }),
+    event("x2", "2026-12-03T11:00:00.000Z", { agent: "codex", event: "SessionStart", setup: { "AGENTS.md": "2222" } }),
+    event("c3", "2026-12-04T10:00:00.000Z", { event: "SessionStart", setup: { "AGENTS.md": "cccc" } }),
+    event("c4", "2026-12-05T10:00:00.000Z", { event: "SessionStart", setup: { "AGENTS.md": "cccc" } }),
+  ];
+  const points = changePoints(buildLedger(records), new Map());
+  assert.deepEqual(
+    points.map((point) => [point.agent, point.session, point.open]),
+    [
+      ["claude-code", "c2", false],
+      ["codex", "x2", true],
+      ["claude-code", "c3", true],
+    ],
+  );
+});

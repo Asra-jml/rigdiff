@@ -175,6 +175,7 @@ export interface ChangePoint {
   changes: Change[];
   before: Stretch;
   after: Stretch;
+  open: boolean;
 }
 
 function stretch(slice: Session[], ledger: Ledger, reverts: Map<string, string>): Stretch {
@@ -219,6 +220,7 @@ export function changePoints(ledger: Ledger, reverts: Map<string, string>): Chan
         changes: mark.changes,
         before: stretch(sessions.slice(previousIndex, mark.index), ledger, reverts),
         after: stretch(sessions.slice(mark.index, nextIndex), ledger, reverts),
+        open: position === marks.length - 1,
       });
     });
   }
