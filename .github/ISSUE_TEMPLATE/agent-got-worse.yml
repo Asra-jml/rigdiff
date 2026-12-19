@@ -1,0 +1,39 @@
+name: "My agent got worse: a story"
+description: Share what changed and how you noticed your agent getting worse.
+labels:
+  - story
+body:
+  - type: input
+    id: agent_versions
+    attributes:
+      label: Which agent and version(s)?
+    validations:
+      required: true
+  - type: textarea
+    id: what_you_noticed
+    attributes:
+      label: What did you notice, and when?
+      description: Please remove prompts, code, secrets, and anything private.
+    validations:
+      required: true
+  - type: textarea
+    id: setup_changes
+    attributes:
+      label: What had changed in your setup, if you know?
+  - type: textarea
+    id: discovery_or_fix
+    attributes:
+      label: How did you find out, or what fixed it?
+  - type: textarea
+    id: rigdiff_changes
+    attributes:
+      label: Optional rigdiff changes output
+      description: Paste `rigdiff changes` output after checking it contains nothing private.
+      render: text
+  - type: checkboxes
+    id: privacy_confirmation
+    attributes:
+      label: Privacy
+      options:
+        - label: I removed prompts, code, secrets and anything private from this report.
+          required: true

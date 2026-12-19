@@ -1,0 +1,54 @@
+name: Bug report
+description: Report a problem with rigdiff.
+labels:
+  - bug
+body:
+  - type: input
+    id: rigdiff_version
+    attributes:
+      label: rigdiff version or commit
+    validations:
+      required: true
+  - type: input
+    id: node_version
+    attributes:
+      label: Node.js version
+    validations:
+      required: true
+  - type: input
+    id: operating_system
+    attributes:
+      label: Operating system
+    validations:
+      required: true
+  - type: input
+    id: agents
+    attributes:
+      label: Agent(s)
+    validations:
+      required: true
+  - type: textarea
+    id: command_run
+    attributes:
+      label: What command did you run?
+    validations:
+      required: true
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: expected_behavior
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy_confirmation
+    attributes:
+      label: Privacy
+      options:
+        - label: I removed prompts, code, secrets and anything private from this report.
+          required: true
