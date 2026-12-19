@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { time } from "../src/format.ts";
 
 const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
 
@@ -217,4 +218,34 @@ test("hooks stay silent and succeed outside a repository or on bad input", () =>
     assert.equal(result.status, 0);
     assert.equal(result.stdout, "");
   }
+});
+
+test("status shows whether each installed hook has recorded anything", () => {
+  const box = sandbox();
+  assert.equal(box.run(["init", "--write"]).status, 0);
+  const lines = (out: string) => out.trim().split(/\r?\n/);
+  const index = (all: string[], prefix: string) => all.findIndex((line) => line.startsWith(prefix));
+  // The CLI must format times in the same zone as time() here, so pass TZ through when it is set.
+  const status = () => lines(box.run(["status"], { extraEnv: process.env.TZ !== undefined ? { TZ: process.env.TZ } : {} }).stdout);
+
+  const before = status();
+  assert.equal(before.filter((line) => line.startsWith("check   ")).length, 3);
+  assert.match(before[index(before, "seen")] ?? "", /claude-code nothing yet · codex nothing yet · git post-commit nothing yet/);
+
+  box.hook("claude", "2026-12-18T10:00:00Z", { hook_event_name: "UserPromptSubmit", session_id: "s1" });
+  box.commit("first", "2026-12-18T10:05:00Z", { "a.txt": "a" });
+
+  const after = status();
+  const [hooksAt, seenAt, checkAt, errorsAt] = ["hooks", "seen", "check", "errors"].map((prefix) => index(after, prefix));
+  for (const at of [hooksAt, seenAt, checkAt, errorsAt]) assert.ok(at !== undefined && at >= 0);
+  assert.equal(
+    after[seenAt as number],
+    `seen    claude-code ${time("2026-12-18T10:00:00Z")} · codex nothing yet · git post-commit ${time("2026-12-18T10:05:00Z")}`,
+  );
+  const checks = after.filter((line) => line.startsWith("check   "));
+  assert.equal(checks.length, 1);
+  assert.match(checks[0] ?? "", /^check   codex: /);
+  assert.ok((hooksAt as number) < (seenAt as number));
+  assert.ok((seenAt as number) < (checkAt as number));
+  assert.ok((checkAt as number) < (errorsAt as number));
 });

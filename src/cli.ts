@@ -9,6 +9,7 @@ import { installState, planInstall, planUninstall, type Step } from "./install.t
 import { buildLedger, changePoints, parseReverts, type Ledger } from "./ledger.ts";
 import { syncRepo } from "./resolve.ts";
 import { fingerprint } from "./setup.ts";
+import { seenLines } from "./status.ts";
 import { append, eventsFile, findRepo, logError, readRecords, type Repo } from "./store.ts";
 import { nowIso, record, scalar, tryGit } from "./util.ts";
 
@@ -173,7 +174,8 @@ function main(args: string[]): void {
       };
       const errors = path.join(repo.dir, "errors.log");
       const errorLines = existsSync(errors) ? readFileSync(errors, "utf8").trim().split("\n").filter(Boolean) : [];
-      const state = Object.entries(installState(repo))
+      const hooks = installState(repo);
+      const state = Object.entries(hooks)
         .map(([name, installed]) => `${name} ${installed ? "installed" : "not installed"}`)
         .join(" · ");
       process.stdout.write(
@@ -182,6 +184,7 @@ function main(args: string[]): void {
           `ledger  ${eventsFile(repo)}`,
           `        ${count("event", "hook event")}, ${count("resolved", "transcript read")}, ${count("commit", "commit")}`,
           `hooks   ${state}`,
+          ...seenLines(hooks, records),
           `errors  ${errorLines.length ? `${errorLines.length} (latest: ${errorLines.at(-1)})` : "none"}`,
         ].join("\n") + "\n",
       );
