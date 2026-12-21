@@ -113,8 +113,30 @@ function printSteps(steps: Step[], write: boolean): void {
   process.stdout.write(`\nApplied ${pending.length} change${pending.length === 1 ? "" : "s"}.\n`);
 }
 
+// Validate the full request before opening a repository or planning any writes.
+function writeOptions(command: "init" | "uninstall" | "purge", args: string[]) {
+  let write = false;
+  let agent: "claude" | "codex" | "all" | undefined;
+  const usage = command === "init" ? "init [--agent claude|codex|all]" : command;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--write" && !write) {
+      write = true;
+    } else if (command === "init" && args[i] === "--agent" && !agent) {
+      const value = args[++i];
+      if (value !== "claude" && value !== "codex" && value !== "all") fail("Usage: rigdiff " + usage + " [--write]");
+      agent = value;
+    } else {
+      fail("Usage: rigdiff " + usage + " [--write]");
+    }
+  }
+  return { write, agent: agent ?? "all" } as const;
+}
+
 function main(args: string[]): void {
   const [command, ...rest] = args;
+  if ((command === "enable" || command === "disable" || command === "sync") && rest.length) {
+    fail("Usage: rigdiff " + command);
+  }
   switch (command) {
     case "hook":
       runHook(rest[0]);
@@ -133,8 +155,9 @@ function main(args: string[]): void {
       return;
     }
     case "purge": {
+      const { write } = writeOptions(command, rest);
       const repo = openRepo();
-      if (rest.length === 1 && rest[0] === "--write") {
+      if (write) {
         control(repo, "purge");
         console.log("Events and errors removed. Recording paused. Named snapshots and hooks retained.");
       } else {
@@ -151,20 +174,18 @@ function main(args: string[]): void {
       return;
     }
     case "init": {
-      const repo = openRepo();
-      const agent = option(rest, "--agent") ?? "all";
-      if (!["claude", "codex", "all"].includes(agent)) fail("--agent must be claude, codex or all.");
-      const agents = agent === "all" ? (["claude", "codex"] as const) : ([agent] as ("claude" | "codex")[]);
-      printSteps(planInstall(repo, [...agents]), rest.includes("--write"));
+      const { write, agent } = writeOptions(command, rest);
+      printSteps(planInstall(openRepo(), agent === "all" ? ["claude", "codex"] : [agent]), write);
       return;
     }
     case "uninstall": {
+      const { write } = writeOptions(command, rest);
       const steps = planUninstall(openRepo());
       if (!steps.length) {
         process.stdout.write("No rigdiff hooks found.\n");
         return;
       }
-      printSteps(steps, rest.includes("--write"));
+      printSteps(steps, write);
       return;
     }
     case "sync": {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -286,4 +286,31 @@ test("a human commit in a second worktree cannot claim a first-tree edit", () =>
   assert.match(result.stdout, /human/);
   assert.doesNotMatch(result.stdout, /strong:|first-tr/);
   assert.match(box.run(["status"]).stdout, /1 commit\n/);
+});
+
+test("invalid write requests cannot alter hooks or recording state", (t) => {
+  const box = sandbox();
+  t.after(() => rmSync(box.root, { recursive: true, force: true }));
+  const settings = path.join(box.repo, ".claude", "settings.local.json");
+  const reject = (...args: string[]) => {
+    const result = box.run(args);
+    assert.equal(result.status, 1, args.join(" "));
+    assert.match(result.stderr, /Usage:/);
+    assert.equal(result.stdout, "");
+  };
+  reject("init", "--write", "--agent");
+  reject("init", "--agent", "claude", "--agent", "codex", "--write");
+  reject("init", "--write", "--write");
+  reject("disable", "--help");
+  reject("sync", "--help");
+  assert.equal(existsSync(settings), false);
+  assert.equal(box.run(["init", "--write", "--agent", "claude"]).status, 0);
+  assert.equal(existsSync(path.join(box.repo, ".codex", "hooks.json")), false);
+  const original = readFileSync(settings, "utf8");
+  reject("uninstall", "--help", "--write");
+  assert.equal(readFileSync(settings, "utf8"), original);
+  assert.equal(box.run(["disable"]).status, 0);
+  reject("enable", "--dry-run");
+  reject("purge", "--write", "--unexpected");
+  assert.match(box.run(["privacy"]).stdout, /Recording paused/);
 });
