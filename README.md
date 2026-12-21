@@ -7,7 +7,7 @@
 Compare Claude Code and Codex setup changes alongside Git history.
 Find out what changed between two pieces of work, even when the model name stayed the same.
 
-[Try the demo](#try-it-without-an-agent) · [Use JSON](#for-coding-agents) · [Privacy](docs/PRIVACY.md) · [First issues](https://github.com/Sabdikay/rigdiff/contribute)
+[Try the demo](#try-it-without-an-agent) · [Use JSON](#for-coding-agents) · [Privacy](docs/PRIVACY.md) · [Find a contribution](.github/TASKS.md)
 
 </div>
 
@@ -96,6 +96,8 @@ File overlap within 30 minutes suggests a possible connection. Humans can edit t
 ## Help improve the evidence
 
 If you want to find rigdiff again, **[star the repository](https://github.com/Sabdikay/rigdiff)**. Fork it when you have a change to test.
+
+**New here?** Pick one synthetic test. No Claude Code or Codex account is needed for these [starter tasks](https://github.com/Sabdikay/rigdiff/issues?q=is%3Aissue%20is%3Aopen%20no%3Aassignee%20label%3A%22good%20first%20issue%22%20comments%3A0). Check for a linked PR before starting.
 
 **Working with a coding agent?** [Find an open task](.github/TASKS.md) by subsystem, starting files and test command. [Live GitHub issue data](https://api.github.com/repos/Sabdikay/rigdiff/issues?state=open&labels=help%20wanted&per_page=100) includes machine-readable checklists inside the issue bodies.
 
