@@ -21,7 +21,7 @@ test("withHooks is idempotent and withoutHooks removes only rigdiff", () => {
   const once = withHooks({ hooks: { Stop: [{ hooks: [{ type: "command", command: "say done" }] }] } }, "claude", CLAUDE_EVENTS, command);
   const twice = withHooks(once.config, "claude", CLAUDE_EVENTS, command);
   assert.deepEqual(twice.added, []);
-  const { config, removed } = withoutHooks(twice.config, "claude");
+  const { config, removed } = withoutHooks(twice.config, "claude", command);
   assert.equal(removed.length, CLAUDE_EVENTS.length);
   assert.deepEqual(config.hooks, { Stop: [{ hooks: [{ type: "command", command: "say done" }] }] });
 });

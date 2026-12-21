@@ -28,7 +28,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test \"test/**/*.test.ts\"",
     "check": "npm run typecheck && npm test && npm run build",
-    "rigdiff": "node src/cli.ts"
+    "rigdiff": "node src/cli.ts",
+    "demo": "node scripts/demo.mjs"
   },
   "keywords": [
     "ai",

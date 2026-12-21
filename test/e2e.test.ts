@@ -59,11 +59,12 @@ function sandbox() {
 
 test("a two-day timeline: capture, link, revert and report", () => {
   const box = sandbox();
-  const transcripts = path.join(box.root, "transcripts");
-  mkdirSync(transcripts);
+  const transcripts = path.join(box.home, ".claude", "projects");
+  mkdirSync(transcripts, {recursive:true});
+  mkdirSync(path.join(box.home, ".codex", "sessions"), {recursive:true});
   const claudeA = path.join(transcripts, "a.jsonl");
   const claudeB = path.join(transcripts, "b.jsonl");
-  const codexC = path.join(transcripts, "c.jsonl");
+  const codexC = path.join(box.home, ".codex", "sessions", "c.jsonl");
   writeFileSync(
     claudeA,
     [
@@ -151,6 +152,7 @@ test("a two-day timeline: capture, link, revert and report", () => {
   box.git(["revert", "--no-edit", c2], { GIT_AUTHOR_DATE: "2026-12-02T15:00:00Z", GIT_COMMITTER_DATE: "2026-12-02T15:00:00Z" });
   assert.equal(box.run(["hook", "git"]).status, 0);
 
+  assert.equal(box.run(["sync"]).status, 0);
   const log = box.run(["log"]);
   assert.equal(log.status, 0, log.stderr);
   assert.match(log.stdout, /3 sessions, 4 commits recorded/);
@@ -248,4 +250,40 @@ test("status shows whether each installed hook has recorded anything", () => {
   assert.ok((hooksAt as number) < (seenAt as number));
   assert.ok((seenAt as number) < (checkAt as number));
   assert.ok((checkAt as number) < (errorsAt as number));
+});
+
+test("pause, preview purge and resume with a retained named baseline", () => {
+  const box = sandbox();
+  assert.equal(box.run(["snapshot", "--name", "baseline"]).status, 0);
+  const send = () => box.hook("codex", "2026-12-18T10:00:00Z", { hook_event_name: "Stop", session_id: "s" });
+  send();
+  assert.match(box.run(["disable"]).stdout, /paused/);
+  send();
+  assert.match(box.run(["purge"]).stdout, /Preview/);
+  assert.match(box.run(["status"]).stdout, /1 hook event,/);
+  assert.match(box.run(["purge", "--write"]).stdout, /removed/);
+  assert.match(box.run(["status"]).stdout, /0 hook events/);
+  assert.equal(box.run(["compare", "baseline", "current", "--json"]).status, 0);
+  assert.match(box.run(["enable"]).stdout, /enabled/);
+  send();
+  assert.match(box.run(["privacy"]).stdout, /enabled/);
+  assert.match(box.run(["status"]).stdout, /1 hook event,/);
+});
+
+test("a human commit in a second worktree cannot claim a first-tree edit", () => {
+  const box = sandbox();
+  box.commit("base", "2026-11-30T09:00:00Z", { "a.txt": "a" });
+  const other = path.join(box.root, "other");
+  box.git(["worktree", "add", "-b", "second", other]);
+  assert.equal(box.run(["init", "--write"]).status, 0);
+  box.hook("claude", "2026-12-01T10:00:00Z", {
+    hook_event_name: "PostToolUse", tool_name: "Edit", tool_input: { file_path: "a.txt" }, session_id: "first-tree"
+  });
+  writeFileSync(path.join(other, "a.txt"), "human");
+  box.git(["-C", other, "commit", "-am", "human"], { GIT_COMMITTER_DATE: "2026-12-01T10:01:00Z" });
+  const result = box.run(["show", "second"]);
+  assert.equal(result.status, 0);
+  assert.match(result.stdout, /human/);
+  assert.doesNotMatch(result.stdout, /strong:|first-tr/);
+  assert.match(box.run(["status"]).stdout, /1 commit\n/);
 });

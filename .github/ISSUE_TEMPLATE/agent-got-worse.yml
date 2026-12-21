@@ -1,7 +1,7 @@
-name: "My agent got worse: a story"
-description: Share what changed and how you noticed your agent getting worse.
+name: Agent behavior changed
+description: Tell us which setup differences helped you investigate a change in behavior.
 labels:
-  - story
+  - question
 body:
   - type: input
     id: agent_versions
@@ -27,9 +27,8 @@ body:
   - type: textarea
     id: rigdiff_changes
     attributes:
-      label: Optional rigdiff changes output
-      description: Paste `rigdiff changes` output after checking it contains nothing private.
-      render: text
+      label: Which observation helped or was missing?
+      description: Summarize in your own words. Omit transcripts, paths, session IDs and private configuration.
   - type: checkboxes
     id: privacy_confirmation
     attributes:

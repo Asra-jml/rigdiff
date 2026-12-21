@@ -3,13 +3,10 @@ import type { CommitRecord } from "../types.ts";
 import { tryGit } from "../util.ts";
 
 const TRAILER = /^(co-authored-by|assisted-by|generated-by|agent-logs-url)\s*:\s*(.*)$/i;
-const AI_NAME = /\b(claude|codex|copilot|aider|gemini|cursor|grok|devin|jules|llm)\b/i;
-const AI_EMAIL = /noreply@anthropic\.com|noreply@openai\.com|aider|copilot|cursor/i;
+// Keep only known labels, never an arbitrary author name or trailer value.
+const AI_NAME = /^(claude|codex|copilot|aider|gemini|cursor|grok|devin|jules|llm)\b/i;
+const DISPLAY_MODEL = /^(?: (?:Opus|Sonnet|Haiku) \d+(?:\.\d+)*| \(gpt-\d+(?:\.\d+)*(?:-sol|-mini)?\))$/i;
 
-/**
- * Attribution trailers that name an AI tool, reduced to "Key: Name".
- * Email addresses are dropped, and human co-authors are skipped entirely.
- */
 export function aiTrailers(trailerBlock: string): string[] {
   const found: string[] = [];
   for (const line of trailerBlock.split("\n")) {
@@ -22,8 +19,11 @@ export function aiTrailers(trailerBlock: string): string[] {
       found.push("Agent-Logs-Url");
       continue;
     }
-    const name = value.replace(/<[^>]*>/, "").trim();
-    if (AI_NAME.test(name) || AI_EMAIL.test(value)) found.push(`${canonicalKey}: ${name.slice(0, 80)}`);
+    const name = value.replace(/<[^>]*>/g, "").trim();
+    const label = AI_NAME.exec(name)?.[0];
+    if (!label) continue;
+    const suffix = name.slice(label.length);
+    found.push(`${canonicalKey}: ${name.length <= 80 && DISPLAY_MODEL.test(suffix) ? name : label}`);
   }
   return [...new Set(found)];
 }
@@ -35,8 +35,8 @@ export function headCommit(repo: Repo): CommitRecord | null {
   const at = tryGit(["log", "-1", "--format=%cI", sha], repo.top);
   const parents = (tryGit(["log", "-1", "--format=%P", sha], repo.top) ?? "").split(" ").filter(Boolean);
   const branch = tryGit(["rev-parse", "--abbrev-ref", "HEAD"], repo.top) ?? undefined;
-  const files = (tryGit(["diff-tree", "--no-commit-id", "--name-only", "-r", "--root", sha], repo.top) ?? "")
-    .split("\n")
+  const files = (tryGit(["diff-tree", "--no-commit-id", "--name-only", "-z", "-r", "--root", sha], repo.top) ?? "")
+    .split("\0")
     .filter(Boolean);
   const trailers = tryGit(["log", "-1", "--format=%(trailers:only,unfold)", sha], repo.top) ?? "";
   const entry: CommitRecord = {

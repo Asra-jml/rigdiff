@@ -1,28 +1,43 @@
-# Contributing
+# Contributing to rigdiff
 
-## Stories are the most useful contribution
+Help a developer answer one question more accurately. A short reproduction of a misleading result can be as useful as a patch.
 
-The most useful contribution right now is a story: when your agent got worse, what had changed, and how you found out. [Open the story form](https://github.com/Sabdikay/rigdiff/issues/new?template=agent-got-worse.yml). Remove prompts, code, secrets, and anything private before submitting.
+[Find a first issue](https://github.com/Sabdikay/rigdiff/contribute) · [Report a bug](https://github.com/Sabdikay/rigdiff/issues/new?template=bug_report.yml) · [Describe an agent behavior change](https://github.com/Sabdikay/rigdiff/issues/new?template=agent-got-worse.yml) · [Report privately](SECURITY.md)
 
-## Working from source
+## Run the project
 
-You need Node.js 22.18 or newer and git. From the repository:
+Use Git and Node.js 22.18 or newer. From your checkout, run these commands. The tests and demo use synthetic events and disposable repositories. You need no agent account, API key or hook installation.
 
-```bash
-npm install
+```sh
+npm ci --ignore-scripts
+npm run demo
 npm run check
 ```
 
-`npm run check` runs the typecheck, the tests (`node --test`), and the build. Tests live in `test/`.
+`npm run check` typechecks, runs the test suite and builds the CLI. For a quick iteration, run a single test file with `node --test test/adapters.test.ts`.
 
-## Privacy
+## Choose a starting point
 
-rigdiff never stores prompt text, code, diffs, AI answers, or the contents of setup files, and never opens credential files. A code change that records a new field must add it to [docs/PRIVACY.md](docs/PRIVACY.md) and come with a test. Read [docs/PRIVACY.md](docs/PRIVACY.md) and [docs/DESIGN.md](docs/DESIGN.md) before changing data handling.
+| Interest | Implementation | Start by testing |
+| --- | --- | --- |
+| Claude Code or Codex events | [Adapters](src/adapters) | [Synthetic hook payloads](test/adapters.test.ts) |
+| Agent setup files | [Fingerprints](src/setup.ts) | Temporary project and home directories |
+| Session links and reverts | [Ledger](src/ledger.ts) | [Attribution examples](test/ledger.test.ts) |
+| Git hooks and removal | [Installer](src/install.ts) | [Existing user configuration](test/install.test.ts) |
+| CLI behavior | [Commands](src/cli.ts) | [Disposable repositories](test/e2e.test.ts) |
 
-## Pull requests
+Read the [design](docs/DESIGN.md) and [privacy policy](docs/PRIVACY.md) before changing capture, attribution or storage. Discuss changes to the ledger schema, new agent integrations and new dependencies in an issue before a substantial implementation.
 
-Keep pull requests small and focused, with one change per PR. Add tests for behaviour changes, run `npm run check` before opening the PR, and say in the PR what you tested.
+## From reproduction to review
 
-## Licence
+1. Search [open issues](https://github.com/Sabdikay/rigdiff/issues) and [pull requests](https://github.com/Sabdikay/rigdiff/pulls) for overlapping work. If someone is working on it, offer a missing test case.
+2. Reproduce the behavior in isolation. Use invented data. Never upload real transcripts, setup files, credentials, ledgers, private paths or unredacted command output.
+3. Keep the patch focused. For behavior changes, add a regression test. For new recorded fields, explain why each is needed, document its lifetime and test what gets discarded.
+4. Run `npm run check`. Describe the result, relevant versions and what remains unverified. Distinguish simulated events from tests with a live agent.
+5. After review, a useful follow-up is to verify the fix on another platform or help reproduce a related issue.
 
-Contributions are under Apache-2.0 (see [LICENSE](LICENSE)).
+## Working with coding agents
+
+AI-assisted patches are welcome. The submitter must review the diff, explain it and verify behavior. Give an agent a specific issue, the relevant source and a focused test command. Keep unrelated workspace data and real session logs out of the context. Review any proposed public action before authorizing it. Avoid bulk submissions, automated engagement and duplicate PRs.
+
+Contributions are licensed under [Apache-2.0](LICENSE).

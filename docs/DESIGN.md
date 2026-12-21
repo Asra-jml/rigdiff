@@ -1,66 +1,44 @@
-# Design
+# How rigdiff connects a setup to work
 
-## The question rigdiff answers
+Two paths answer different questions. A snapshot works before the first session. A commit comparison needs a recorded history.
 
-> When my coding agent started doing worse work, what had changed in my setup?
+```mermaid
+flowchart TD
+    A["Selected setup files"] --> B["Fingerprints"]
+    B --> C["Named snapshot"]
+    B --> D["Session start"]
+    E["Agent hook events"] --> D
+    D --> F["Local event ledger"]
+    G["Git post-commit"] --> F
+    H["Explicit transcript sync"] --> F
+    F --> I["Match prior edits in this worktree"]
+    I --> J["Compare observed fields"]
+    C --> J
+    I --> K["Timeline by agent and worktree"]
+    L["Recent Git revert references"] --> K
+```
 
-A "rig" is everything that shapes how an agent behaves: the agent app and its version, the model, the effort setting, the permission mode, instruction files such as `AGENTS.md`, settings files and MCP configuration. Any of these can change without the developer noticing. Anthropic's [23 April 2026 postmortem](https://www.anthropic.com/research/april-23-postmortem) traced a run of "Claude Code got worse" reports to three changes inside Claude Code (a lower default effort, a caching change and a system prompt edit) while "the API was not impacted". The model label never changed.
+## Recording
 
-rigdiff records the rig for every session, links sessions to the commits they produced, and shows a timeline of rig changes next to what happened to that code afterwards.
+[CLI](../src/cli.ts) dispatches events to [adapters](../src/adapters) and uses [setup](../src/setup.ts) for allow-listed fingerprints. Claude hooks target Write, Edit, MultiEdit and NotebookEdit. Codex paths come from apply_patch headers. Shell writes, unsupported events and many nested or managed configuration files are invisible. A reported path is evidence of tool activity.
 
-## Principles
+[Store](../src/store.ts) serializes appends with a short-lived lock and limits event and error bytes. Recording failures should leave the agent usable. An interrupted or malformed JSON line may be skipped. Reports rebuild sessions in memory. [Sync](../src/resolve.ts) is explicit and can change session summaries when additional observations become available. Read the [privacy guide](PRIVACY.md) before enabling it.
 
-1. **Hooks only append.** A hook handler reads one JSON message, copies allow-listed fields, appends one line and exits 0. It prints nothing (some agents treat hook output as context), makes no network calls and never fails the agent. Errors go to `errors.log`.
-2. **Resolve later.** Anything slow or fragile, such as reading transcripts, linking commits or scanning reverts, happens in `rigdiff sync` or when you run a read command.
-3. **Association, not cause.** rigdiff shows that a change and an outcome happened close together. It never claims the change caused the outcome. Small samples are shown as raw counts, not rates.
-4. **Unknown is a value.** When an agent does not report something, the field is `unknown`. Unknown values never create a change point.
-5. **Local and allow-listed.** See [PRIVACY.md](PRIVACY.md).
+## Matching policy
 
-## Storage
+[Ledger](../src/ledger.ts) groups events by agent, worktree fingerprint and session ID. It processes receipts in append order. For each commit, it considers prior matching edits in the same worktree within 30 minutes of the committer timestamp. A matching path consumes pending evidence. Merges cannot get file-supported links. Clock skew, second-resolution Git timestamps and delayed events can miss real edits. Moving a worktree changes its fingerprint.
 
-`<git common dir>/rigdiff/events.jsonl` is an append-only log of three record kinds:
-
-| Kind | Written by | Holds |
+| Evidence | Display | Default outcome counts |
 | --- | --- | --- |
-| `event` | `rigdiff hook claude` / `rigdiff hook codex` | One hook message after the allow-list: agent, event, session, turn, model, effort, permission mode, files, prompt hash, setup hashes on session start |
-| `resolved` | `rigdiff sync` | What the transcript adds: harness versions, per-turn models, requested model, effort, approval and sandbox policy, and the transcript's modification time so it is re-read only when it changes |
-| `commit` | `rigdiff hook git` (post-commit) | SHA, parents, branch, changed files, AI attribution trailer names |
+| One matching session | strong, with overlapping paths | Included unless the session has mixed observations |
+| Several file matches across sessions | ambiguous | Excluded |
+| Nearby activity only | weak | Excluded |
+| No matching activity | no link | Excluded |
 
-The ledger is rebuilt in memory from this log on every read. A SQLite index can come later if logs grow large; the log stays the source of truth.
+Legacy events without a worktree ID cannot establish a file-supported link. Mixed fields are unavailable for comparisons. Session summaries may include events after a commit. A prior file match cannot exclude a later human rewrite. The algorithm does not trace lines, model authorship or reconstruct effective runtime settings.
 
-## Adapters (v0)
+## Outcomes and comparison
 
-| Agent | Hook events used | Model | Version | Files |
-| --- | --- | --- | --- | --- |
-| Claude Code | `SessionStart`, `UserPromptSubmit`, `PostToolUse` (Write, Edit, MultiEdit, NotebookEdit), `PostModelSwitch`, `PreCompact`, `Stop`, `SessionEnd` | `SessionStart.model`, `PostModelSwitch.to_model`, then `message.model` per turn from the transcript | transcript `version` | `tool_input.file_path`, `tool_response.filePath` |
-| Codex | `SessionStart`, `UserPromptSubmit`, `PostToolUse` (`apply_patch`), `PreCompact`, `Stop`, `SessionEnd` | `model` on every hook, `turn_context.model` from the rollout | rollout `session_meta.cli_version` | `*** Add/Update/Delete File:` headers in the patch |
+[Changes](../src/format.ts) summarizes adjacent stretches by agent and worktree. Unknown and mixed fields do not trigger a difference. A Git message line referencing a reverted SHA in the latest 5,000 commits reachable from the current revision is evidence of a reference only. The shared ledger may include other branches. Abbreviated references can collide. No semantic patch checks, rebase mapping, squash lineage, cherry-pick reconciliation or net revert-of-revert accounting are performed.
 
-Codex asks you to review and trust new hooks with `/hooks` before they run. Copilot CLI also reads hooks from `.claude/settings.json`, so a Copilot session could arrive labelled `claude-code`. v0 installs Claude Code hooks into `.claude/settings.local.json` to reduce this, and records the `agent` it was told; sniffing the payload shape is on the roadmap.
-
-## Linking sessions to commits
-
-A commit links to a session when the commit time falls inside the session's active window (first event minus 1 minute to last event plus 30 minutes). The link is **strong** when the session edited at least one file the commit changed, and **weak** when only the times match. Weak links are shown only when no strong link exists.
-
-## Outcome evidence, from strongest to weakest
-
-| Grade | Evidence | Status |
-| --- | --- | --- |
-| A | An explicit revert: a later commit says `This reverts commit <sha>` | v0 |
-| B | A later commit that names the earlier one as fixed | roadmap |
-| C | Lines from the commit rewritten within 21 days by someone else | roadmap |
-| D | A CI failure on the commit (GitHub check runs via your own `gh`) | roadmap |
-
-Reports always say which grade each outcome comes from.
-
-## Change points
-
-For each agent, sessions are sorted by start time and compared with the previous session on: harness version, model, effort, permission mode, approval policy, sandbox policy and each setup file hash. A difference where both sides are known is a change point. For each change point rigdiff counts sessions, linked commits and grade-A outcomes in the stretch before it and the stretch after it, up to the neighbouring change points.
-
-## Not in v0
-
-- Agents other than Claude Code and Codex. Gemini CLI and Grok Build expose models in hooks and are next.
-- Follow-up fix, line survival and CI outcomes.
-- An MCP check-in server for binding work to a named task.
-- Agent Trace export and reading git-ai notes.
-- Any sharing, syncing or hosted view.
-- Rates, scores or "model X is worse" verdicts. Those need many more sessions than one repository produces, and controlled reruns to separate cause from coincidence.
+[Comparison](../src/compare.ts) accepts named snapshots, current fingerprints or Git revisions with one supported link. It reports observable differences, missing evidence and suggested checks. It does not execute suggestions or restore files. See the [integration guide](AGENTS.md).

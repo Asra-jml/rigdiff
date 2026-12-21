@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, realpathSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { writeFileSync, rmSync, mkdirSync, mkdtempSync, realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { fromClaude } from "../src/adapters/claude.ts";
 import { fromCodex, patchFiles } from "../src/adapters/codex.ts";
-import { aiTrailers } from "../src/adapters/git.ts";
+import { findRepo } from "../src/store.ts";
+import { aiTrailers, headCommit } from "../src/adapters/git.ts";
 
 const top = realpathSync(mkdtempSync(path.join(os.tmpdir(), "rigdiff-adapters-")));
+after(() => rmSync(top, { recursive: true, force: true }));
 mkdirSync(path.join(top, "src"), { recursive: true });
 const context = { cwd: top, top, now: "2026-12-01T10:00:00.000Z" };
 
@@ -34,15 +37,15 @@ test("Claude Code: keeps named fields and drops everything else", () => {
   assert.doesNotMatch(serialized, /sk-should-not-leak|someone@example\.com|credential|account/);
 });
 
-test("Claude Code: hashes the prompt and never stores its text", () => {
-  const entry = fromClaude(
-    { hook_event_name: "UserPromptSubmit", session_id: "s", prompt_id: "p1", prompt: "fix the login bug" },
-    context,
-  );
-  assert.ok(entry?.promptSha);
-  assert.equal(entry.promptSha.length, 16);
-  assert.equal(entry.turn, "p1");
-  assert.doesNotMatch(JSON.stringify(entry), /login bug/);
+test("both agents count prompt submissions without retaining text or a digest", () => {
+  for (const adapt of [fromClaude, fromCodex]) {
+    const event = { hook_event_name: "UserPromptSubmit", session_id: "s", prompt_id: "p1", turn_id: "p1" };
+    const entry = adapt({ ...event, prompt: "fix the login bug" }, context);
+    assert.ok(entry);
+    assert.equal(entry.turn, "p1");
+    assert.deepEqual(entry, adapt(event, context));
+    assert.equal("promptSha" in entry, false);
+  }
 });
 
 test("Claude Code: records edited files relative to the repository only", () => {
@@ -117,4 +120,25 @@ test("aiTrailers keeps AI authors by name and skips humans and emails", () => {
     "Agent-Logs-Url",
   ]);
   assert.doesNotMatch(trailers.join(" "), /Jane|example\.com|noreply|https/);
+});
+
+test("AI trailers discard bare emails, multiple addresses and free text", () => {
+  assert.deepEqual(aiTrailers("Assisted-by: Claude jane@example.invalid"), ["Assisted-by: Claude"]);
+  assert.deepEqual(aiTrailers("Generated-by: Codex <a@b> <c@d> token=secret"), ["Generated-by: Codex"]);
+  assert.deepEqual(aiTrailers("Co-authored-by: Jane <noreply@openai.com>"), []);
+});
+
+test("Git paths preserve Unicode, spaces and embedded delimiters", () => {
+  const git = (...args: string[]) => execFileSync("git", args, {
+    cwd: top, env: { ...process.env, HOME: top, GIT_CONFIG_GLOBAL: path.join(top, "empty"), GIT_CONFIG_NOSYSTEM: "1" },
+  });
+  git("init", "-q");
+  const files = ["café.ts", "src/a b.ts"];
+  if (process.platform !== "win32") files.push("src/tab\tline\nbreak.ts");
+  for (const file of files) writeFileSync(path.join(top, file), "x");
+  git("add", "--", ...files);
+  git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "test");
+  const repo = findRepo(top);
+  assert.ok(repo);
+  assert.deepEqual(headCommit(repo)?.files.sort(), files.sort());
 });

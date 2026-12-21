@@ -1,5 +1,6 @@
+import { transcriptPath } from "../setup.ts";
 import type { EventRecord } from "../types.ts";
-import { effortOf, record, relativeToRepo, scalar, shortHash, unique } from "../util.ts";
+import { effortOf, record, relativeToRepo, scalar, unique } from "../util.ts";
 
 export interface AdapterContext {
   /** Working directory the agent reported, or the hook's own. */
@@ -19,7 +20,7 @@ export function fromClaude(payload: Record<string, unknown>, context: AdapterCon
   const turn = scalar(payload.prompt_id, 120);
   const effort = effortOf(payload.effort);
   const permission = scalar(payload.permission_mode, 40);
-  const transcript = scalar(payload.transcript_path, 1000);
+  const transcript = transcriptPath("claude-code", payload.transcript_path);
   const subagent = scalar(payload.agent_type, 80);
   if (turn) entry.turn = turn;
   if (effort) entry.effort = effort;
@@ -40,10 +41,6 @@ export function fromClaude(payload: Record<string, unknown>, context: AdapterCon
       const from = scalar(payload.from_model, 120);
       if (to) entry.model = to;
       if (from) entry.fromModel = from;
-      break;
-    }
-    case "UserPromptSubmit": {
-      if (typeof payload.prompt === "string") entry.promptSha = shortHash(payload.prompt);
       break;
     }
     case "PostToolUse": {

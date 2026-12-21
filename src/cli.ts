@@ -10,7 +10,8 @@ import { buildLedger, changePoints, parseReverts, type Ledger } from "./ledger.t
 import { syncRepo } from "./resolve.ts";
 import { fingerprint } from "./setup.ts";
 import { seenLines } from "./status.ts";
-import { append, eventsFile, findRepo, logError, readRecords, type Repo } from "./store.ts";
+import { runComparison } from "./compare.ts";
+import { LIMIT, control, bytes, recording, append, eventsFile, findRepo, logError, readRecords, type Repo } from "./store.ts";
 import { nowIso, record, scalar, tryGit } from "./util.ts";
 
 const VERSION = "0.0.1";
@@ -18,18 +19,23 @@ const VERSION = "0.0.1";
 const HELP = `rigdiff ${VERSION}: what changed in my AI coding setup, and what happened afterwards?
 
 Usage
+  rigdiff snapshot [--name NAME] [--json]             Fingerprint current setup files, optionally save a baseline
+  rigdiff compare FROM TO [--json]                    Compare a name, current or git:REF
+  rigdiff privacy                                      Inspect local recording and size limits
+  rigdiff disable | enable                             Pause or resume automatic recording across worktrees
+  rigdiff purge [--write]                              Preview or delete events and errors, then leave paused
   rigdiff init [--agent claude|codex|all] [--write]   Preview, or with --write install, hooks for this repository
   rigdiff uninstall [--write]                          Preview, or with --write remove, rigdiff's hooks
-  rigdiff log [-n 20]                                  Recent sessions, their rig and the commits they produced
+  rigdiff log [-n 20]                                  Recent sessions, their rig and possible commit links
   rigdiff changes [--agent claude-code|codex]         Rig changes over time, with what followed each one
-  rigdiff show <commit>                                The sessions behind a commit, and whether it was reverted
-  rigdiff sync                                         Read new transcript data (runs automatically)
+  rigdiff show <commit>                                Possible sessions for a commit, and whether it was reverted
+  rigdiff sync                                         Read allowed local transcripts for metadata
   rigdiff status                                       Where the ledger is and which hooks are installed
 
 Agents call these, not you
   rigdiff hook claude | hook codex | hook git
 
-Everything stays in .git/rigdiff/ on this machine. See docs/PRIVACY.md.`;
+Data lives under the Git common directory. See docs/PRIVACY.md.`;
 
 function fail(message: string): never {
   process.stderr.write(`rigdiff: ${message}\n`);
@@ -48,7 +54,6 @@ function openRepo(): Repo {
 }
 
 function loadLedger(repo: Repo): Ledger {
-  syncRepo(repo, readRecords(repo));
   return buildLedger(readRecords(repo));
 }
 
@@ -56,16 +61,15 @@ function loadReverts(repo: Repo): Map<string, string> {
   return parseReverts(tryGit(["log", "--format=%H%x1f%B%x1e", "-n", "5000"], repo.top) ?? "");
 }
 
-/** Called by agents. Prints nothing, never fails, never blocks. */
+/** Called by agents. Keep output silent and fail open on recording errors. */
 function runHook(target: string | undefined): void {
   let repo: Repo | null = null;
   try {
     if (target === "git") {
       repo = findRepo(process.cwd());
-      if (!repo) return;
+      if (!repo || recording(repo) !== "enabled") return;
       const commit = headCommit(repo);
       if (commit) append(repo, commit);
-      syncRepo(repo, readRecords(repo));
       return;
     }
     if (target !== "claude" && target !== "codex") return;
@@ -75,7 +79,7 @@ function runHook(target: string | undefined): void {
     const reported = scalar(payload.cwd, 1000);
     const cwd = reported && existsSync(reported) ? reported : process.cwd();
     repo = findRepo(cwd);
-    if (!repo) return;
+    if (!repo || recording(repo) !== "enabled") return;
     const context = { cwd, top: repo.top, now: nowIso() };
     const entry = target === "claude" ? fromClaude(payload, context) : fromCodex(payload, context);
     if (!entry) return;
@@ -115,6 +119,37 @@ function main(args: string[]): void {
     case "hook":
       runHook(rest[0]);
       return;
+    case "snapshot":
+    case "compare": {
+      const repo = openRepo();
+      console.log(runComparison(command, rest, repo, () => loadLedger(repo)));
+      return;
+    }
+    case "disable":
+    case "enable": {
+      const repo = openRepo();
+      control(repo, command);
+      console.log("Recording " + recording(repo) + " across all worktrees.");
+      return;
+    }
+    case "purge": {
+      const repo = openRepo();
+      if (rest.length === 1 && rest[0] === "--write") {
+        control(repo, "purge");
+        console.log("Events and errors removed. Recording paused. Named snapshots and hooks retained.");
+      } else {
+        console.log("Preview only. purge --write pauses all worktrees and deletes events.jsonl and errors.log in " + repo.dir + ". Named snapshots and hooks retained.");
+      }
+      return;
+    }
+    case "privacy": {
+      const repo = openRepo();
+      console.log("Local directory " + repo.dir);
+      console.log("Recording " + recording(repo) + " across worktrees · " + bytes(eventsFile(repo)) + " / " + LIMIT + " event bytes");
+      console.log("Stores IDs, paths, Git metadata, setup fingerprints and reported settings. Only sync reads transcripts. No model calls.");
+      console.log("disable pauses recording. purge previews event and error deletion. Remove named snapshots separately from snapshots/.");
+      return;
+    }
     case "init": {
       const repo = openRepo();
       const agent = option(rest, "--agent") ?? "all";
@@ -134,7 +169,9 @@ function main(args: string[]): void {
     }
     case "sync": {
       const repo = openRepo();
+      if (recording(repo) !== "enabled") fail("recording paused or full");
       const written = syncRepo(repo, readRecords(repo));
+      if (recording(repo) !== "enabled") fail("recording paused or full during sync");
       process.stdout.write(`Read ${written.length} new or changed transcript${written.length === 1 ? "" : "s"}.\n`);
       return;
     }
@@ -157,7 +194,7 @@ function main(args: string[]): void {
       const repo = openRepo();
       const ref = rest[0];
       if (!ref) fail("usage: rigdiff show <commit>");
-      const sha = tryGit(["rev-parse", "--verify", `${ref}^{commit}`], repo.top);
+      const sha = tryGit(["rev-parse", "--verify", "--end-of-options", `${ref}^{commit}`], repo.top);
       if (!sha) fail(`unknown commit ${ref}`);
       const subject = tryGit(["log", "-1", "--format=%s", sha], repo.top) ?? "";
       const ledger = loadLedger(repo);
@@ -173,7 +210,7 @@ function main(args: string[]): void {
         return `${total} ${word}${total === 1 ? "" : "s"}`;
       };
       const errors = path.join(repo.dir, "errors.log");
-      const errorLines = existsSync(errors) ? readFileSync(errors, "utf8").trim().split("\n").filter(Boolean) : [];
+      const errorLines = bytes(errors) ? readFileSync(errors, "utf8").trim().split("\n").filter(Boolean) : [];
       const hooks = installState(repo);
       const state = Object.entries(hooks)
         .map(([name, installed]) => `${name} ${installed ? "installed" : "not installed"}`)
@@ -183,6 +220,7 @@ function main(args: string[]): void {
           `rigdiff ${VERSION}`,
           `ledger  ${eventsFile(repo)}`,
           `        ${count("event", "hook event")}, ${count("resolved", "transcript read")}, ${count("commit", "commit")}`,
+          `storage ${bytes(eventsFile(repo))} / ${LIMIT} event bytes · recording ${recording(repo)}`,
           `hooks   ${state}`,
           ...seenLines(hooks, records),
           `errors  ${errorLines.length ? `${errorLines.length} (latest: ${errorLines.at(-1)})` : "none"}`,
@@ -205,4 +243,8 @@ function main(args: string[]): void {
   }
 }
 
-main(process.argv.slice(2));
+try {
+  main(process.argv.slice(2));
+} catch (error) {
+  fail(error instanceof Error ? error.message : "command failed");
+}

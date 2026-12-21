@@ -10,6 +10,7 @@ export function shortHash(input: string | Buffer): string {
 export function git(args: string[], cwd: string): string {
   return execFileSync("git", args, {
     cwd,
+    env: { ...process.env, GIT_NO_LAZY_FETCH: "1" },
     encoding: "utf8",
     stdio: ["ignore", "pipe", "ignore"],
     maxBuffer: 64 * 1024 * 1024,

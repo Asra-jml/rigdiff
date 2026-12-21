@@ -3,6 +3,11 @@ description: Report a problem with rigdiff.
 labels:
   - bug
 body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Use synthetic data. Never upload transcripts, configuration, receipts or private paths.
+        For sensitive reports, follow [SECURITY.md](https://github.com/Sabdikay/rigdiff/blob/main/SECURITY.md).
   - type: input
     id: rigdiff_version
     attributes:
@@ -18,19 +23,20 @@ body:
   - type: input
     id: operating_system
     attributes:
-      label: Operating system
+      label: Operating system and Git version
     validations:
       required: true
   - type: input
     id: agents
     attributes:
-      label: Agent(s)
+      label: Agent and version, or none
     validations:
       required: true
   - type: textarea
     id: command_run
     attributes:
-      label: What command did you run?
+      label: How can we reproduce this in a fresh repository?
+      description: Include commands and mention worktrees or custom hooks if relevant.
     validations:
       required: true
   - type: textarea

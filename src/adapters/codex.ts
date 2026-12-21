@@ -1,5 +1,6 @@
+import { transcriptPath } from "../setup.ts";
 import type { EventRecord } from "../types.ts";
-import { relativeToRepo, scalar, shortHash, unique } from "../util.ts";
+import { relativeToRepo, scalar, unique } from "../util.ts";
 import type { AdapterContext } from "./claude.ts";
 
 const PATCH_HEADER = /^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/gm;
@@ -37,7 +38,7 @@ export function fromCodex(payload: Record<string, unknown>, context: AdapterCont
   const turn = scalar(payload.turn_id, 120);
   const model = scalar(payload.model, 120);
   const permission = scalar(payload.permission_mode, 40);
-  const transcript = scalar(payload.transcript_path, 1000);
+  const transcript = transcriptPath("codex", payload.transcript_path);
   if (turn) entry.turn = turn;
   if (model) entry.model = model;
   if (permission) entry.permission = permission;
@@ -47,10 +48,6 @@ export function fromCodex(payload: Record<string, unknown>, context: AdapterCont
     case "SessionStart": {
       const source = scalar(payload.source, 40);
       if (source) entry.source = source;
-      break;
-    }
-    case "UserPromptSubmit": {
-      if (typeof payload.prompt === "string") entry.promptSha = shortHash(payload.prompt);
       break;
     }
     case "PostToolUse": {

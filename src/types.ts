@@ -6,6 +6,7 @@ export type SetupHashes = Record<string, string | null>;
 /** One hook message after the allow-list. */
 export interface EventRecord {
   v: 1;
+  worktree?: string;
   kind: "event";
   at: string;
   agent: AgentName;
@@ -28,6 +29,7 @@ export interface EventRecord {
 /** What a transcript adds to a session, read field by field. */
 export interface ResolvedRecord {
   v: 1;
+  worktree?: string;
   kind: "resolved";
   at: string;
   agent: AgentName;
@@ -45,6 +47,7 @@ export interface ResolvedRecord {
 /** One commit, written by the post-commit hook. */
 export interface CommitRecord {
   v: 1;
+  worktree?: string;
   kind: "commit";
   at: string;
   sha: string;
