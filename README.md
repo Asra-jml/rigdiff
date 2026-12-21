@@ -95,6 +95,10 @@ File overlap within 30 minutes suggests a possible connection. Humans can edit t
 
 ## Help improve the evidence
 
+If you want to find rigdiff again, **[star the repository](https://github.com/Sabdikay/rigdiff)**. Fork it when you have a change to test.
+
+**Working with a coding agent?** [Find an open task](.github/TASKS.md) by subsystem, starting files and test command. [Live GitHub issue data](https://api.github.com/repos/Sabdikay/rigdiff/issues?state=open&labels=help%20wanted&per_page=100) includes machine-readable checklists inside the issue bodies.
+
 [Choose a first issue](https://github.com/Sabdikay/rigdiff/contribute) · [Report a surprising change](https://github.com/Sabdikay/rigdiff/issues/new?template=agent-got-worse.yml) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 Current priorities are live hook compatibility, clearer comparisons and attribution around rewritten Git history. A small synthetic reproduction is especially useful. Never post real transcripts, credentials or private logs.

@@ -18,6 +18,8 @@ npm run check
 
 ## Choose a starting point
 
+[Browse structured tasks](.github/TASKS.md) or use the optional GitHub API and jq recipe to choose an issue by area and test requirements.
+
 | Interest | Implementation | Start by testing |
 | --- | --- | --- |
 | Claude Code or Codex events | [Adapters](src/adapters) | [Synthetic hook payloads](test/adapters.test.ts) |
