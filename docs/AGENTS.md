@@ -30,3 +30,22 @@ Success returns one JSON object. A nonzero exit indicates an unavailable compari
 4. Stop when the question is answered. Avoid polling, reading entire ledgers or uploading local reports.
 
 Snapshot JSON includes v, at, setup, name and next. A setup value is a 16-character fingerprint, null for absence or unknown for unavailability. Git endpoints use file-overlap evidence. Explicit sync can supply more observations at the cost of reading transcripts locally. Review [privacy](PRIVACY.md) first.
+
+## When a snapshot and a branch share a name
+
+Suppose a saved snapshot and a Git branch are both named `stable`. To choose
+the snapshot, use the bare name. To choose the Git branch regardless of saved
+snapshots, use the `git:` prefix.
+
+```sh
+node "$RIGDIFF" compare stable current --json
+node "$RIGDIFF" compare git:stable current --json
+```
+
+The first command returns `from.evidence: "snapshot"` when that snapshot
+exists, without loading session data for either endpoint. The second resolves
+the branch to a commit and returns `from.evidence: "file-overlap"` only if the
+ledger links that commit to one available session with strong file-overlap
+evidence. A branch can exist without that evidence. In that case the command
+exits nonzero rather than falling back to the snapshot or reporting an empty
+difference. File overlap does not prove authorship or cause.

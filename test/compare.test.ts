@@ -93,3 +93,30 @@ test("compare requires a unique supported session, loads once and hides mixed ob
   ledger = buildLedger([event, event2, a, b]);
   assert.throws(compare, /single file-supported/);
 });
+
+test("git prefix selects a branch even when a snapshot has the same name", (t) => {
+  const { root, repo, save, compare } = sandbox(t);
+  writeFileSync(path.join(root, "example.txt"), "synthetic");
+  git(["add", "example.txt"], root);
+  git(["-c", "user.name=Test", "-c", "user.email=t@example.invalid", "commit", "-qm", "fixture"], root);
+  git(["branch", "stable"], root);
+  const sha = git(["rev-parse", "HEAD"], root);
+  save("--name", "stable");
+
+  const snapshot = JSON.parse(compare("stable", "current", "--json"));
+  assert.deepEqual(snapshot.from, { label: "stable", evidence: "snapshot" });
+
+  const at = "2026-01-01T10:00:00Z";
+  const event: EventRecord = {
+    v: 1, kind: "event", at, agent: "codex", event: "SessionStart", session: "fixture", worktree: "fixture",
+    files: ["example.txt"], setup: {},
+  };
+  const commit: CommitRecord = {
+    v: 1, kind: "commit", at, sha, worktree: "fixture", files: ["example.txt"], parents: [], aiTrailers: [],
+  };
+  const compareBranch = (records: (EventRecord | CommitRecord)[]) => JSON.parse(
+    runComparison("compare", ["git:stable", "current", "--json"], repo, () => buildLedger(records)),
+  );
+  assert.deepEqual(compareBranch([event, commit]).from, { label: sha, evidence: "file-overlap" });
+  assert.throws(() => compareBranch([commit]), /single file-supported session/);
+});
