@@ -9,6 +9,18 @@ import { time } from "../src/format.ts";
 
 const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
 
+test("both version flags report the package version outside a Git repository", (t) => {
+  const cwd = mkdtempSync(path.join(os.tmpdir(), "rigdiff-version-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+
+  for (const flag of ["--version", "-v"]) {
+    const result = spawnSync(process.execPath, [cli, flag], { cwd, encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.trim(), version, flag);
+  }
+});
+
 /** A throwaway repository with its own HOME and git config, so the user's real setup is never read. */
 function sandbox() {
   const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "rigdiff-e2e-")));
