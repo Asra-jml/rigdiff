@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { renderChanges } from "../src/format.ts";
-import type { ChangePoint } from "../src/ledger.ts";
+import { renderChanges, renderShow } from "../src/format.ts";
+import type { ChangePoint, Ledger } from "../src/ledger.ts"; import type { CommitRecord } from "../src/types.ts";
 
 test("changes notes several changes at once and an open after-stretch", () => {
   const threeChangesOpen: ChangePoint = {
@@ -83,4 +83,26 @@ test("changes notes several changes at once and an open after-stretch", () => {
     "  after   1 session · 1 linked commit · 0 reverted",
   );
   assert.equal(oneLines.some((line) => line.trimStart().startsWith("note")), false);
+});
+
+
+test("show says how many matched paths it omitted", () => {
+  const sha = "a".repeat(40);
+  const commit: CommitRecord = { v: 1, kind: "commit", at: "2026-12-02T09:00:00.000Z", sha, parents: [], files: [], aiTrailers: [] };
+  const show = (files: string[], strength: "strong" | "weak") => {
+    const ledger: Ledger = {
+      sessions: [{ agent: "codex", id: "session-1", start: "2026-12-02T08:00:00.000Z", end: "2026-12-02T08:30:00.000Z", events: 1, prompts: 1, models: ["model-a"], versions: [], efforts: [], permissions: [], approvals: [], sandboxes: [], files: new Set(files) }],
+      commits: [commit],
+      links: [{ sha, session: "session-1", agent: "codex", strength, files }],
+    };
+    return renderShow(sha, "subject", commit, ledger, new Map());
+  };
+  assert.ok(show(["a.ts", "b.ts", "c.ts"], "strong").includes("strong: edited a.ts, b.ts, c.ts)"));
+  const four = show(["a.ts", "b.ts", "c.ts", "d.ts"], "strong");
+  assert.ok(four.includes("strong: edited a.ts, b.ts, c.ts … and 1 more)"));
+  assert.equal(four.includes("d.ts"), false);
+  const six = show(["a.ts", "b.ts", "c.ts", "d.ts", "e.ts", "f.ts"], "strong");
+  assert.ok(six.includes("… and 3 more)"));
+  assert.equal(six.includes("d.ts"), false);
+  assert.ok(show(["a.ts", "b.ts", "c.ts", "d.ts"], "weak").includes("weak: nearby activity only"));
 });
