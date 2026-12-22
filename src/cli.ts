@@ -20,7 +20,7 @@ const HELP = `rigdiff ${VERSION}: what changed in my AI coding setup, and what h
 
 Usage
   rigdiff snapshot [--name NAME] [--json]             Fingerprint current setup files, optionally save a baseline
-  rigdiff compare FROM TO [--json]                    Compare a name, current or git:REF
+  rigdiff compare FROM TO [--plan] [--json]             Compare a name, current or git:REF and optionally suggest checks
   rigdiff privacy                                      Inspect local recording and size limits
   rigdiff disable | enable                             Pause or resume automatic recording across worktrees
   rigdiff purge [--write]                              Preview or delete events and errors, then leave paused

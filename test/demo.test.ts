@@ -19,6 +19,7 @@ test("demo compares setup files, reports an explicit revert and cleans up", (t) 
     encoding: "utf8",
   });
   assert.match(output, /Synthetic Claude Code events/);
+  assert.match(output, /rigdiff compare git:HEAD~1 git:HEAD --plan[\s\S]*Investigation plan[\s\S]*effort \(changed\)[\s\S]*AGENTS\.md \(modified\)/);
   const comparison = output.split("$ rigdiff compare baseline current")[1]?.split("$ rigdiff changes")[0];
   assert.match(comparison ?? "", /AGENTS\.md/);
   assert.match(output, /effort +high → medium/);

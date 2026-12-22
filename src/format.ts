@@ -132,7 +132,7 @@ export function renderShow(
     const session = sessionForLink(ledger, link);
     if (!session) continue;
     const shared = link.files;
-    const why = link.strength !== "weak" ? `${link.strength}: edited ${shared.slice(0, 3).join(", ")}${shared.length > 3 ? " …" : ""}` : "weak: nearby activity only";
+    const why = link.strength !== "weak" ? `${link.strength}: edited ${shared.slice(0, 3).join(", ")}${shared.length > 3 ? ` … and ${shared.length - 3} more` : ""}` : "weak: nearby activity only";
     lines.push(`  ${session.agent} ${shortId(session.id)} (${why})`);
     lines.push(`    rig ${rigLine(session)}`);
   }

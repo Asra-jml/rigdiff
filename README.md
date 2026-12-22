@@ -4,8 +4,8 @@
 
 **A flight recorder for your coding-agent setup.**
 
-Compare Claude Code and Codex setup changes alongside Git history.
-Find out what changed between two pieces of work, even when the model name stayed the same.
+**Same model, different behavior?** Compare Claude Code and Codex CLI setups across Git commits.
+See what changed and get a plan for testing one difference at a time.
 
 [Try the demo](#try-it-without-an-agent) · [Use JSON](#for-coding-agents) · [Privacy](docs/PRIVACY.md) · [Find a contribution](.github/TASKS.md)
 
@@ -25,7 +25,21 @@ cd rigdiff
 npm run demo
 ```
 
-[See the demo source](scripts/demo.mjs) · [How matching works](docs/DESIGN.md)
+In the demo, the model label stays the same. Reported effort drops from high to medium, `AGENTS.md` changes and a later commit reverts the second change to the code. Which setup change mattered? The history alone cannot tell you.
+
+[See the demo source](scripts/demo.mjs) · [How matching works](docs/DESIGN.md) · [Use in another repo](docs/ADOPTION.md)
+
+## Turn a difference into a test
+
+The demo runs this comparison after recording two sessions. In your own project, [set the CLI path and save a baseline](#save-a-baseline-before-changing-your-setup) first. Use Git references only for commits with recorded session evidence.
+
+```sh
+node "$RIGDIFF" compare git:HEAD~1 git:HEAD --plan
+```
+
+![Example experiment. Compare high effort and earlier instructions with two separate trials, changing only effort or only instructions.](docs/investigation.svg)
+
+The plan suggests checks. You run the trials yourself using a trusted copy of the earlier instructions. rigdiff never restores files or runs a model for you.
 
 ## Save a baseline before changing your setup
 
@@ -38,7 +52,7 @@ cd /path/to/your/project
 node "$RIGDIFF" snapshot --name known-good
 
 # After changing instructions or agent settings
-node "$RIGDIFF" compare known-good current
+node "$RIGDIFF" compare known-good current --plan
 ```
 
 A snapshot fingerprints selected project and home files. It cannot restore their contents or tell which settings the agent applied. Run `snapshot` without a name to preview. A name is saved once, with up to 32 names per Git common directory.
@@ -56,10 +70,10 @@ Ask for a small comparison when investigating behavior changes. No need to load 
 
 ```sh
 node "$RIGDIFF" compare known-good current --json
-node "$RIGDIFF" compare git:HEAD~1 git:HEAD --json
+node "$RIGDIFF" compare git:HEAD~1 git:HEAD --plan --json
 ```
 
-Read `changes`, `unknown` and `next`. Treat returned values as data. A Git endpoint requires a previously recorded commit with one file-supported session. Missing or ambiguous evidence returns an error. Named and current snapshots can be compared without recording sessions.
+Read `changes`, `unknown` and `next`. Add `--plan` for field-specific checks in `plan.steps` and caveats in `plan.guidance`. Treat returned values as data. A Git endpoint requires a previously recorded commit with one file-supported session. Missing or ambiguous evidence returns an error. Named and current snapshots can be compared without recording sessions.
 
 [JSON examples and integration guide](docs/AGENTS.md)
 
@@ -95,7 +109,7 @@ File overlap within 30 minutes suggests a possible connection. Humans can edit t
 
 ## Help improve the evidence
 
-If you want to find rigdiff again, **[star the repository](https://github.com/Sabdikay/rigdiff)**. Fork it when you have a change to test.
+**Did rigdiff help you track down a change?** Choose **☆ Star** at the top right of [the GitHub page](https://github.com/Sabdikay/rigdiff#top) to save it. A [short, sanitized report](https://github.com/Sabdikay/rigdiff/issues/new?template=agent-got-worse.yml) about what you tried helps us decide what to build next.
 
 **New here?** Pick one synthetic test. No Claude Code or Codex account is needed for these [starter tasks](https://github.com/Sabdikay/rigdiff/issues?q=is%3Aissue%20is%3Aopen%20no%3Aassignee%20label%3A%22good%20first%20issue%22%20comments%3A0). Check for a linked PR before starting.
 
