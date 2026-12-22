@@ -66,6 +66,9 @@ try {
   console.log(rigdiff(["compare", "baseline", "current"], next));
   session("2026-12-02", "day-two", "medium", 600);
 
+  console.log("\n$ rigdiff compare git:HEAD~1 git:HEAD --plan");
+  console.log(rigdiff(["compare", "git:HEAD~1", "git:HEAD", "--plan"], next));
+
   const end = "2026-12-02T11:00:00Z";
   git(end, "revert", "--no-edit", "HEAD");
   console.log("\n$ rigdiff changes");

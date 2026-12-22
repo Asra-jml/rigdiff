@@ -1,6 +1,7 @@
 import { closeSync, fstatSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { mixedFields, rigOf, sessionForLink, UNKNOWN, type Change, type Ledger } from "./ledger.ts";
+import { investigationPlan } from "./plan.ts";
 import { fingerprint, openRegular, SETUP_KEYS } from "./setup.ts";
 import { locked, type Repo } from "./store.ts";
 import type { SetupHashes } from "./types.ts";
@@ -116,9 +117,12 @@ function source(ref: string, repo: Repo, load: () => Ledger): Source {
 /** Named/current comparisons run entirely without transcript access or a ledger scan. */
 export function runComparison(command: "snapshot" | "compare", args: string[], repo: Repo, load: () => Ledger): string {
   const json = args.includes("--json");
-  const refs = args.filter((arg) => arg !== "--json");
-  if (command === "snapshot") return snapshot(refs, repo, json);
-  if (refs.length !== 2 || !refs[0] || !refs[1]) throw new Error("Usage: rigdiff compare <from> <to> [--json]");
+  const inputs = args.filter((arg) => arg !== "--json");
+  if (command === "snapshot") return snapshot(inputs, repo, json);
+  const explain = inputs.includes("--plan");
+  const refs = inputs.filter(arg => arg !== "--plan");
+  if (inputs.length - refs.length > 1) throw new Error("Specify --plan only once.");
+  if (refs.length !== 2 || !refs[0] || !refs[1]) throw new Error("Usage: rigdiff compare <from> <to> [--plan] [--json]");
   let ledger: Ledger | undefined;
   const once = () => (ledger ??= load());
   const { fields: before, ...from } = source(refs[0], repo, once);
@@ -136,7 +140,8 @@ export function runComparison(command: "snapshot" | "compare", args: string[], r
   if (changes.some((c) => !c.field.startsWith("file:"))) next.push("Verify reported settings in the agent and vary one setting at a time.");
   if (!changes.length) next.push("Check unobserved settings and vendor release notes.");
   const note = "Local observations only. Session overlap cannot prove authorship or causation.";
-  if (json) return JSON.stringify({ v: 1, from, to, changes, unknown, next, note });
+  const plan = explain ? investigationPlan(changes, unknown) : undefined;
+  if (json) return JSON.stringify({ v: 1, from, to, changes, unknown, next, note, plan });
   const title = (s: Omit<Source, "fields">) => s.evidence === "file-overlap" ? s.label.slice(0, 10) + " (file overlap)" : s.label;
   const key = (s: string) => s.replace(/^file:/, "");
   const visible = (s: string) => s.replace(/[\x00-\x1f\x7f-\x9f]/g, "?");
@@ -145,7 +150,11 @@ export function runComparison(command: "snapshot" | "compare", args: string[], r
     ...changes.map((c) => `  ${key(c.field)}  ${visible(c.from)} → ${visible(c.to)}`),
     ...(!changes.length ? ["No observed differences."] : []),
     ...(unknown.length ? ["Unknown or mixed: " + unknown.map(key).join(", ")] : []),
-    ...next,
+    ...(plan ? [
+      "Investigation plan",
+      ...plan.steps.map(({ field, kind, check }, i) => `${i + 1}. ${key(field)} (${kind})  ${check}`),
+      ...plan.guidance,
+    ] : next),
     note,
   ].join("\n");
 }

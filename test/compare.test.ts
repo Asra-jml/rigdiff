@@ -120,3 +120,35 @@ test("git prefix selects a branch even when a snapshot has the same name", (t) =
   assert.deepEqual(compareBranch([event, commit]).from, { label: sha, evidence: "file-overlap" });
   assert.throws(() => compareBranch([commit]), /single file-supported session/);
 });
+
+test("plans distinguish added, modified, removed and unavailable files without extra reads of history", (t) => {
+  const { root, save, compare } = sandbox(t);
+  const write = (name: string, value: string | Buffer) => writeFileSync(path.join(root, name), value);
+  write("CLAUDE.md", "old");
+  write(".mcp.json", "old");
+  save("--name", "baseline");
+  write("AGENTS.md", "private-marker");
+  write("CLAUDE.md", "new");
+  rmSync(path.join(root, ".mcp.json"));
+  write("CLAUDE.local.md", Buffer.alloc(2_000_001));
+  const plain = JSON.parse(compare("baseline", "current", "--json"));
+  const { plan, ...same } = JSON.parse(compare("baseline", "current", "--plan", "--json"));
+  assert.deepEqual(same, plain);
+  assert.deepEqual(plan.steps.map((s: { field: string, kind: string }) => [s.field, s.kind]), [
+    ["file:AGENTS.md", "added"], ["file:CLAUDE.md", "modified"], ["file:.mcp.json", "removed"],
+  ]);
+  assert.match(plan.guidance.join(" "), /unavailable/);
+  assert.match(plan.steps[2].check, /do not start servers/);
+  assert.doesNotMatch(JSON.stringify(plan), /private-marker|[a-f0-9]{16}/);
+  assert.match(compare("baseline", "current", "--plan"), /AGENTS.md \(added\)/);
+  assert.throws(() => compare("baseline", "current", "--plan", "--plan"), /only once/);
+});
+
+test("plan with no observed differences keeps runtime unknowns and never saves a snapshot", (t) => {
+  const { repo, compare, save } = sandbox(t);
+  const result = JSON.parse(compare("--json", "current", "current", "--plan"));
+  assert.deepEqual(result.plan.steps, []);
+  assert.match(result.plan.guidance.join(" "), /runtime settings.*vendor incident/);
+  assert.throws(() => save("--name", "oops", "--plan"), /Usage/);
+  assert.equal(existsSync(repo.dir), false);
+});
